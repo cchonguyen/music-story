@@ -1,218 +1,158 @@
-# music-story
-
-19.5 years of personal listening telemetry across Last.fm (Apr 2007–Oct 2026) and Spotify (Jul 2011–Oct 2026).
+---
+title: Story
+toc: false
+---
 
 ```js
-const year = await FileAttachment("data/year.json").json();
-const clock = await FileAttachment("data/clock.json").json();
+const profile = await FileAttachment("data/year_profile.json").json();
+const eras = await FileAttachment("data/eras.json").json();
+const eraArtists = await FileAttachment("data/era_artist.json").json();
+const parentYear = await FileAttachment("data/parent_year.json").json();
+const archetypes = await FileAttachment("data/session_archetype.json").json();
+const insights = (await FileAttachment("data/insights.json").json()).sort((a, b) => a.rank - b.rank);
 
-const totalPlays = d3.sum(year, (d) => d.plays);
-const totalHours = Math.round(d3.sum(year, (d) => d.listen_hours));
-const totalSessions = d3.sum(year, (d) => d.sessions);
-const peakYearRow = d3.greatest(year, (d) => d.plays);
+const firstYear = d3.min(profile, (d) => d.year);
+const lastYear = d3.max(profile, (d) => d.year);
+const totalPlays = d3.sum(profile, (d) => d.plays);
+const totalHours = d3.sum(profile, (d) => d.listen_hours);
+const span = (lastYear - firstYear + 1);
+const eraLabel = (e) => `${e.start_year}–${e.end_year}`;
+const pct = (v) => `${Math.round(v * 100)}%`;
+const genreOrder = d3.groupSort(parentYear, (v) => -d3.sum(v, (d) => d.plays_weighted), (d) => d.parent_genre);
+const archetypeOrder = ["Deep dive", "Marathon", "Crate digging", "Night owl", "Quick hit", "Steady set"];
 ```
 
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1rem; padding: 0.85rem 0; border-top: 1px solid rgba(128,128,128,0.22); border-bottom: 1px solid rgba(128,128,128,0.22); margin-bottom: 1.5rem; font-variant-numeric: tabular-nums;">
-  <div>
-    <div style="font-size: 0.75rem; opacity: 0.68;">Total Verified Plays</div>
-    <div style="font-size: 1.45rem; font-weight: 600;">${totalPlays.toLocaleString()}</div>
-    <div style="font-size: 0.75rem; opacity: 0.65;">${d3.min(year, (d) => d.year)}–${d3.max(year, (d) => d.year)}</div>
-  </div>
-  <div>
-    <div style="font-size: 0.75rem; opacity: 0.68;">Cumulative Listening Time</div>
-    <div style="font-size: 1.45rem; font-weight: 600;">${totalHours.toLocaleString()} hrs</div>
-    <div style="font-size: 0.75rem; opacity: 0.65;">${(totalHours / 24).toFixed(1)} full 24h days</div>
-  </div>
-  <div>
-    <div style="font-size: 0.75rem; opacity: 0.68;">Listening Sessions (20m gap)</div>
-    <div style="font-size: 1.45rem; font-weight: 600;">${totalSessions.toLocaleString()}</div>
-    <div style="font-size: 0.75rem; opacity: 0.65;">${(totalPlays / totalSessions).toFixed(1)} plays / session</div>
-  </div>
-  <div>
-    <div style="font-size: 0.75rem; opacity: 0.68;">Peak Volume Year</div>
-    <div style="font-size: 1.45rem; font-weight: 600;">${peakYearRow?.year ?? "—"}</div>
-    <div style="font-size: 0.75rem; opacity: 0.65;">${(peakYearRow?.plays ?? 0).toLocaleString()} plays (${Math.round(peakYearRow?.listen_hours ?? 0)} hrs)</div>
-  </div>
+# ${span} years of listening
+
+<p class="lede">From ${firstYear} to ${lastYear}: ${totalPlays.toLocaleString()} plays and ${Math.round(totalHours).toLocaleString()} hours, which fall into ${eras.length} eras. Everything below comes from your own history, and each fact is measured against your own typical year.</p>
+
+## What stands out
+
+```js
+const headline = insights.slice(0, 6);
+```
+
+<div class="grid grid-cols-3">
+${headline.map((d) => html`<div class="card">
+  <div class="kicker">${d.year ?? "All years"} · ${kindLabel(d.kind)}</div>
+  <p class="fact">${d.headline}</p>
+  ${d.body ? html`<p class="muted">${d.body}</p>` : ""}
+</div>`)}
 </div>
 
-## Longitudinal Volume & Era Coverage Lens
-
- Because raw play counts mix **Last.fm-only years (2007–2010)**, **Spotify onboarding (Jul 2011)**, and **matched dual-source years (2022–2026)**, use the lens below to compare raw volume against normalized discovery rates and skip volume.
-
 ```js
-const overviewLens = view(Inputs.radio(
-  [
-    "Plays & Era Regimes",
-    "Listening Hours",
-    "Discovery Velocity (per 1,000 Plays)",
-    "Plays vs. Skips Stacked"
-  ],
-  {label: "View lens", value: "Plays & Era Regimes"}
-));
-const showRegimes = view(Inputs.toggle({label: "Show logging regime boundaries (2011 Spotify, 2022 Dual-Source)", value: true}));
+function kindLabel(kind) {
+  if (kind.startsWith("year_")) return "year outlier";
+  return {binge: "binge", staple: "staple", comeback: "comeback", anthem: "anthem", era_shift: "turning point",
+          era_artist: "era signature", genre_surge: "genre surge", archetype_peak: "session habit"}[kind] ?? kind;
+}
 ```
 
-```js
-const regimeRules = showRegimes
-  ? [
-      Plot.ruleX([2010.5], {stroke: "#d97706", strokeDasharray: "4,4", strokeWidth: 1.5}),
-      Plot.ruleX([2021.5], {stroke: "#0284c7", strokeDasharray: "4,4", strokeWidth: 1.5}),
-      Plot.text(
-        [
-          {x: 2008.7, label: "Last.fm Only (2007–10)"},
-          {x: 2016.0, label: "Spotify + Sparse LFM (2011–21)"},
-          {x: 2024.0, label: "Dual-Source Twin Era (2022–26)"}
-        ],
-        {x: "x", y: () => 0, text: "label", dy: -8, frameAnchor: "top", fontSize: 10, fill: "currentColor", fillOpacity: 0.72}
-      )
-    ]
-  : [];
+## Your eras
 
-const discoveryData = year.flatMap((d) => [
-  {year: d.year, metric: "New artists / 1k plays", rate: (d.new_artists / d.plays) * 1000, raw: d.new_artists},
-  {year: d.year, metric: "New tracks / 1k plays", rate: (d.new_tracks / d.plays) * 1000, raw: d.new_tracks}
-]);
-
-const playSkipStack = year.flatMap((d) => [
-  {year: d.year, type: "Completed Plays", count: d.plays},
-  {year: d.year, type: "Skips (<30s Spotify)", count: d.skips}
-]);
-```
-
-```js
-overviewLens === "Plays & Era Regimes"
-  ? Plot.plot({
-      marginTop: 28,
-      x: {label: "Year", tickFormat: "d"},
-      y: {label: "Plays", grid: true},
-      marks: [
-        Plot.barY(year, {x: "year", y: "plays", fill: "#2563eb", tip: true}),
-        ...regimeRules,
-        Plot.ruleY([0])
-      ]
-    })
-  : overviewLens === "Listening Hours"
-  ? Plot.plot({
-      marginTop: 28,
-      x: {label: "Year", tickFormat: "d"},
-      y: {label: "Listening hours", grid: true},
-      marks: [
-        Plot.barY(year, {x: "year", y: "listen_hours", fill: "#0d9488", tip: true}),
-        ...regimeRules,
-        Plot.ruleY([0])
-      ]
-    })
-  : overviewLens === "Discovery Velocity (per 1,000 Plays)"
-  ? Plot.plot({
-      marginTop: 28,
-      x: {label: "Year", tickFormat: "d"},
-      y: {label: "New entities per 1,000 plays", grid: true},
-      color: {legend: true, domain: ["New artists / 1k plays", "New tracks / 1k plays"], range: ["#7c3aed", "#0284c7"]},
-      marks: [
-        Plot.lineY(discoveryData, {x: "year", y: "rate", stroke: "metric", strokeWidth: 2.2, marker: "dot", tip: true}),
-        ...regimeRules,
-        Plot.ruleY([0])
-      ]
-    })
-  : Plot.plot({
-      marginTop: 28,
-      x: {label: "Year", tickFormat: "d"},
-      y: {label: "Events (Plays + Skips)", grid: true},
-      color: {legend: true, domain: ["Completed Plays", "Skips (<30s Spotify)"], range: ["#2563eb", "#f59e0b"]},
-      marks: [
-        Plot.barY(playSkipStack, {x: "year", y: "count", fill: "type", tip: true}),
-        ...regimeRules,
-        Plot.ruleY([0])
-      ]
-    })
-```
-
-## New artists & catalog breadth per year
-
-Artists whose first play falls in that year alongside total distinct artists heard that year.
-
-```js
-const artistBreadth = year.flatMap((d) => [
-  {year: d.year, kind: "First-time artists (New)", count: d.new_artists},
-  {year: d.year, kind: "Returning artists", count: Math.max(0, d.artists - d.new_artists)}
-]);
-```
+Years are grouped where your mix of styles stays similar, and a new era starts where it changes. The lines mark each turn.
 
 ```js
 Plot.plot({
-  x: {label: "Year", tickFormat: "d"},
-  y: {label: "Distinct artists heard", grid: true},
-  color: {legend: true, domain: ["First-time artists (New)", "Returning artists"], range: ["#0ea5e9", "#64748b"]},
+  height: 340,
+  marginLeft: 44,
+  x: {label: null, tickFormat: "d"},
+  y: {label: "Share of listening", tickFormat: "%", domain: [0, 1]},
+  color: {legend: true, domain: genreOrder, scheme: "tableau10"},
   marks: [
-    Plot.barY(artistBreadth, {x: "year", y: "count", fill: "kind", tip: true}),
+    Plot.areaY(parentYear, {x: "year", y: "share", fill: "parent_genre", order: genreOrder, curve: "monotone-x", tip: true,
+      title: (d) => `${d.year}\n${d.parent_genre}: ${pct(d.share)}`}),
+    Plot.ruleX(eras.slice(1), {x: (d) => d.start_year - 0.5, stroke: "currentColor", strokeWidth: 1.5, strokeDasharray: "4,3"}),
+    Plot.text(eras, {x: (d) => (d.start_year + d.end_year) / 2, y: 1, dy: -6, text: eraLabel, frameAnchor: "top",
+      fill: "currentColor", fontWeight: 600})
+  ]
+})
+```
+
+<div class="eras">
+${eras.map((e) => html`<div class="card era">
+  <h3>${eraLabel(e)}</h3>
+  <p><strong>${e.top_parent_genre}</strong> led with ${pct(e.top_parent_share)} of your listening.
+  ${e.signature_style ? html`The style that sets it apart is <strong>${e.signature_style}</strong>, at ${e.signature_lift}× its usual share.` : ""}</p>
+  <p>Most played: ${eraArtists.filter((a) => a.era === e.era).sort((a, b) => a.rank - b.rank).map((a) => a.artist).join(", ")}.
+  ${e.signature_artist ? html`Signature artist: <strong>${e.signature_artist}</strong> (${e.signature_artist_lift}× their usual share).` : ""}</p>
+  ${e.shift_from_previous != null ? html`<p class="muted">${pct(e.shift_from_previous)} of your genre mix changed from the era before.</p>` : ""}
+  <p class="muted">${e.years} years · ${e.plays.toLocaleString()} plays · ${Math.round(e.listen_hours).toLocaleString()} hours</p>
+</div>`)}
+</div>
+
+## How varied each year was
+
+The effective number of artists is how many equally loved artists would give the same variety. A higher number means a more spread-out year. Hollow points are partial years.
+
+```js
+Plot.plot({
+  height: 260,
+  marginLeft: 44,
+  x: {label: null, tickFormat: "d"},
+  y: {label: "Effective artists", grid: true, zero: true},
+  marks: [
+    Plot.lineY(profile, {x: "year", y: "effective_artists", stroke: "currentColor", strokeOpacity: 0.5}),
+    Plot.dot(profile, {x: "year", y: "effective_artists", r: 4, stroke: "currentColor",
+      fill: (d) => (d.partial_year ? "none" : "currentColor"),
+      tip: true, title: (d) => `${d.year}${d.partial_year ? " (partial year)" : ""}\n${Math.round(d.effective_artists)} effective artists\ntop 10 artists: ${pct(d.top10_share)} of plays\nnew artists: ${pct(d.new_artist_share)}\ntop artist: ${d.top_artist}`}),
     Plot.ruleY([0])
   ]
 })
 ```
 
-<!-- story: overview narrative -->
-
-### Annual Telemetry Summary Table (2007–2026)
-
 ```js
-Inputs.table(
-  year
-    .slice()
-    .sort((a, b) => b.year - a.year)
-    .map((d) => ({
-      year: d.year,
-      plays: d.plays,
-      skips: d.skips,
-      listen_hours: Math.round(d.listen_hours * 10) / 10,
-      artists: d.artists,
-      new_artists: d.new_artists,
-      tracks: d.tracks,
-      new_tracks: d.new_tracks,
-      sessions: d.sessions
-    })),
-  {format: {year: String}, rows: 12}
-)
+Inputs.table(profile.slice().sort((a, b) => b.year - a.year).map((d) => ({
+  year: d.partial_year ? `${d.year} (partial)` : String(d.year),
+  "plays a day": d.plays_per_day,
+  "effective artists": Math.round(d.effective_artists),
+  "top 10 share": pct(d.top10_share),
+  "new artists": pct(d.new_artist_share),
+  "top artist": d.top_artist,
+  "top style": d.top_style
+})), {rows: 10})
 ```
 
-## When I listen (19.5-Year Circadian Fingerprint)
+## Kinds of listening sessions
 
-```js
-const clockYears = ["All Years", ...[...new Set(clock.map((d) => d.year))].sort((a, b) => b - a)];
-const indexClockYear = view(Inputs.select(clockYears, {label: "Circadian year filter", value: "All Years"}));
-```
+Each session, a run of plays with gaps under 20 minutes, gets the first label that fits:
 
-```js
-const filteredIndexClock = clock.filter((d) => indexClockYear === "All Years" || d.year === indexClockYear);
-const byCell = d3.rollups(filteredIndexClock, (v) => d3.sum(v, (d) => d.plays), (d) => d.weekday, (d) => d.hour)
-  .flatMap(([weekday, hours]) => hours.map(([hour, plays]) => ({weekday, hour, plays})));
-const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-const weekdaySummaryRows = d3.rollups(
-  byCell,
-  (v) => {
-    const total = d3.sum(v, (d) => d.plays);
-    const peak = d3.greatest(v, (d) => d.plays);
-    return {
-      plays: total,
-      peak_local_hour: peak ? `${String(peak.hour).padStart(2, "0")}:00` : "—",
-      peak_hour_plays: peak ? peak.plays : 0
-    };
-  },
-  (d) => d.weekday
-)
-  .sort((a, b) => a[0] - b[0])
-  .map(([w, stats]) => ({weekday: days[w - 1], ...stats}));
-```
+- **Deep dive:** 5 or more plays, with one artist taking 60% or more.
+- **Marathon:** an hour or longer and 15 or more plays.
+- **Crate digging:** half or more of the tracks skipped.
+- **Night owl:** starts between midnight and 5 am.
+- **Quick hit:** 1 to 3 plays.
+- **Steady set:** everything else.
 
 ```js
 Plot.plot({
-  x: {label: "Local Hour (0–23)", tickFormat: "d"},
-  y: {label: null, domain: [1, 2, 3, 4, 5, 6, 7], tickFormat: (d) => days[d - 1]},
-  color: {legend: true, scheme: "YlGnBu", label: "Plays"},
-  marks: [Plot.cell(byCell, {x: "hour", y: "weekday", fill: "plays", inset: 0.5, tip: true})]
+  height: 300,
+  marginLeft: 44,
+  x: {label: null, tickFormat: "d"},
+  y: {label: "Share of sessions", tickFormat: "%"},
+  color: {legend: true, domain: archetypeOrder, scheme: "set2"},
+  marks: [
+    Plot.barY(archetypes, {x: "year", y: "session_share", fill: "archetype", order: archetypeOrder, tip: true,
+      title: (d) => `${d.year}\n${d.archetype}: ${pct(d.session_share)} of sessions (${d.sessions})`}),
+    Plot.ruleY([0])
+  ]
 })
 ```
 
-```js
-Inputs.table(weekdaySummaryRows, {rows: 7})
-```
+## More things your history shows
+
+<ol class="facts" start="7">
+${insights.slice(6, 30).map((d) => html`<li>${d.headline}${d.body ? html` <span class="muted">${d.body}</span>` : ""}</li>`)}
+</ol>
+
+The year-by-year numbers are on the [Overview](./overview), and each chapter goes deeper: [Artists](./artists), [Songs](./songs), [Genres](./genres), [Habits](./habits), [Places](./places) and the [Explorer](./explorer).
+
+<style>
+.lede { font-size: 1.15rem; max-width: 46rem; }
+.kicker { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--theme-foreground-muted); }
+.fact { font-size: 1.05rem; font-weight: 600; margin: 0.4rem 0; }
+.muted { color: var(--theme-foreground-muted); font-size: 0.9rem; }
+.eras { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; margin: 1rem 0; }
+.era h3 { margin-top: 0; }
+.facts li { margin: 0.35rem 0; max-width: 46rem; }
+</style>

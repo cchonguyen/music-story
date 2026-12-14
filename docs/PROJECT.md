@@ -234,6 +234,7 @@ When the fetch is done, run `build_pipeline` on the real data, then build the si
 | 2026-11-01 | `enr_artist_genre_llm` additive schema & batch runner `pipeline/enrich_gemini.py` using `gemini-3.6-flash` | Classifies 700 artists with $\ge 3$ plays lacking specific substyles; cached into SQLite and parsed additively into DuckDB without destroying raw tags or scrobbles; lifts play classification to 98.73% |
 | 2026-11-01 | Volume-ranked genre UI on `genres.md` | Parent genre and sub-style dropdown pickers and Plot color domains sort descending by weighted play volume instead of alphabetically |
 | 2026-11-01 | Discogs CC0 monthly dump stream-parser & Wikidata ID bridge (`pipeline/enrich_wikidata.py`, `pipeline/enrich_discogs.py`, `enr_discogs_artist`) | Bridges 3,807 catalog artists (77.8% of plays) to Discogs IDs; streams 2.6M masters without disk bloat, extracting physical release styles for 3,508 catalog artists; increases Electronic sub-style resolution to 91.4% and Rock to 93.0% |
+| 2026-12-14 | W11/W13: eras by exact contiguous segmentation of yearly style mixes (5% gain rule, min 2 years), archetype and insight thresholds as calibrated constants, story copy as templates filled at build time, Story page replaces the home page (old home at `/overview`) | Contiguous eras read as a story where k-means clusters would not; constants keep an archetype's meaning stable across rebuilds; templates keep copy true after every rebuild. Charlie approved story text in the public repo, a cloud copy of the DB for aggregate-only calibration, and replacing the home page |
 
 ## 8. Open items
 
@@ -251,4 +252,5 @@ When the fetch is done, run `build_pipeline` on the real data, then build the si
   deployed site.
 - Marts still count incognito plays in their aggregates (only `explorer_plays` and `mart_genre_xray` drop them). Decide
   whether marts should drop them too.
-- Remaining packets: W11 stats (real data), W13 story. W12 export is folded into the explorer (2026-10-29).
+- All planned packets are done (W11 and W13 on 2026-12-14). W12 export is folded into the explorer (2026-10-29).
+- The Story page's first load is about 60 KB of JSON (`parent_year` replaces the 290 KB `genre_year` there).
