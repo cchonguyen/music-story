@@ -39,6 +39,7 @@ STEPS = [
     ("06", "W9", "py", "pipeline.genre"),
     ("06b", "W15", "py", "pipeline.track_sheet"),  # track and artist edits over the automatic track genres
     ("07", "W5/W6", "sql", "marts"),  # every sql/marts/*.sql, in name order
+    ("08", "W11", "py", "pipeline.story"),  # year profile, eras, session archetypes
 ]
 
 SUMMARY_TABLES = ["raw_spotify", "raw_lastfm", "stg_spotify", "stg_lastfm", "lfm_self_dupes", "match_links",
