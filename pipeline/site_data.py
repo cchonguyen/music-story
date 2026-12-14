@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import datetime as dt
 import decimal
+import importlib
 import json
 import os
 import sys
@@ -29,6 +30,15 @@ INPUT_TABLES = [
 ]
 
 
+# Python steps that build marts after the SQL marts (pipeline step 08 onward), in order.
+POST_MART_STEPS = ["pipeline.story"]
+
+
+def _post_marts(con: duckdb.DuckDBPyConnection) -> None:
+    for name in POST_MART_STEPS:
+        importlib.import_module(name).run(con)
+
+
 def _copy_fixture_inputs(con: duckdb.DuckDBPyConnection, fixture_db_path: Path) -> None:
     con.execute(f"ATTACH '{fixture_db_path}' AS fx (READ_ONLY)")
     fx_tables = {
@@ -51,7 +61,8 @@ def fixture_marts(fixture_db_path: Path, mart_file: str | None = None) -> duckdb
     files = [marts / mart_file] if mart_file else sorted(marts.glob("*.sql"))
     if mart_file is None and fixture_db_path == config.FIXTURE_DB and fixture_db_path.exists():
         cache_db = config.REPO_ROOT / "build" / "fixture_marts_cache.duckdb"
-        src_mtime = max([fixture_db_path.stat().st_mtime, *[f.stat().st_mtime for f in files]])
+        steps = [config.REPO_ROOT / (m.replace(".", "/") + ".py") for m in POST_MART_STEPS]
+        src_mtime = max([fixture_db_path.stat().st_mtime, *[f.stat().st_mtime for f in [*files, *steps]]])
         if cache_db.exists() and cache_db.stat().st_mtime >= src_mtime:
             return duckdb.connect(str(cache_db), read_only=True)
         cache_db.parent.mkdir(parents=True, exist_ok=True)
@@ -61,6 +72,7 @@ def fixture_marts(fixture_db_path: Path, mart_file: str | None = None) -> duckdb
             _copy_fixture_inputs(con, fixture_db_path)
             for f in files:
                 con.execute(f.read_text())
+            _post_marts(con)
             con.close()
             os.replace(tmp_db, cache_db)
         except BaseException:
@@ -72,6 +84,8 @@ def fixture_marts(fixture_db_path: Path, mart_file: str | None = None) -> duckdb
     _copy_fixture_inputs(con, fixture_db_path)
     for f in files:
         con.execute(f.read_text())
+    if mart_file is None:
+        _post_marts(con)
     return con
 
 
