@@ -8,6 +8,7 @@ Tables (all rebuilt on every run):
   mart_eras               contiguous runs of years with a similar style mix, named by what defines them
   mart_era_artist         the top artists of each era, with their lift over the whole history
   mart_session_archetype  sessions per year and archetype (deep dive, marathon, crate digging, ...)
+  mart_parent_year        parent-genre share per year, for the Story page's stream graph
 
 Thresholds were calibrated on the real history on 2026-12-14 (18,946 sessions, 2007 to 2026). They are
 constants on purpose, so a rebuild with more data does not change what an archetype means.
@@ -327,8 +328,17 @@ def build_eras(con: duckdb.DuckDBPyConnection) -> None:
              top_artist, top_n, sig_artist, round(sig_artist_lift, 2) if sig_artist_lift else None, shift])
 
 
+PARENT_YEAR_SQL = """
+CREATE OR REPLACE TABLE mart_parent_year AS
+SELECT year, parent_genre, round(sum(plays_weighted), 1) AS plays_weighted,
+       round(sum(plays_weighted) / sum(sum(plays_weighted)) OVER (PARTITION BY year), 4) AS share
+FROM mart_genre_year GROUP BY 1, 2 ORDER BY 1, 2
+"""
+
+
 def run(con: duckdb.DuckDBPyConnection) -> None:
     con.execute(YEAR_PROFILE_SQL)
+    con.execute(PARENT_YEAR_SQL)  # small enough for the Story page's first load (genre_year is ~290 KB)
     build_eras(con)
     build_archetypes(con)
 

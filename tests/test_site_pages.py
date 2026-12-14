@@ -10,7 +10,7 @@ from pipeline import config
 from pipeline.site_data import fixture_marts
 
 SRC = config.REPO_ROOT / "site" / "src"
-PAGES = ["index", "artists", "songs", "genres", "habits", "places", "explorer"]
+PAGES = ["index", "overview", "artists", "songs", "genres", "habits", "places", "explorer"]
 
 if not (SRC / "artists.md").exists():
     pytest.skip("W10 not built yet", allow_module_level=True)

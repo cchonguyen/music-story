@@ -12,7 +12,9 @@ Wave: 2 merged. Real build + deploy verified behind Cloudflare Access.
 | W9d–W9g 10-parent + Gemini + Discogs + vendor weights | Antigravity | done (main; 10 parents, 357-row `genre_map.csv`, 7,932 artists, 99.83% coverage) |
 | W14 artist genre sheet (`pipeline/artist_sheet.py`) | Opus | done (main; export/import + browser CSV button on `artists.md`) |
 | W15 track genre sheet (`pipeline/track_sheet.py`) | Opus | slice 1 done (`06b` step, `track_genre_override`, browser button on `songs.md`) |
-| Audit cleanup (`antigravity/audit-cleanup`) | Antigravity | in progress (bug fixes, sheet consolidation, Parquet xray, doc/privacy scrub) |
+| Audit cleanup (`antigravity/audit-cleanup`) | Antigravity | done (PRs #64, #67, #70) |
+| W11 story stats + insights (`pipeline/story.py`, `pipeline/insights.py`) | Opus | done (steps `08`, `08b`; PRs #73, #76) |
+| W13 Story home page (`site/src/index.md`; old home at `/overview`) | Opus | done (slice 18) |
 
 Next:
 1. Enrichment fetch (`uv run python -m pipeline.enrich fetch`) is resumable via `scripts/nightly_enrich.sh` (`--spotify-cover 0.80` default; `--spotify-min-plays N` overrides).

@@ -129,11 +129,16 @@ def superlatives(con: duckdb.DuckDBPyConnection) -> list[dict]:
         name, years, plays, first, last = arcs[0]
         span = last - first + 1
         z = top_z([r[1] for r in arcs])
-        staples = sum(1 for r in arcs if r[1] == years)
-        body = f"{staples} artists share that record." if staples > 1 else ""
-        out.append(_fact("staple", name, None, years, None, z,
-                         f"{name} is your most constant artist: played in {years} of {span} years, {plays:,} plays in all.",
-                         body))
+        tied = [r[0] for r in arcs if r[1] == years]
+        if len(tied) > 1:
+            others = ", ".join(tied[1:4]) + (f" and {len(tied) - 4} more" if len(tied) > 4 else "")
+            headline = (f"{name} leads your most constant artists: played in {years} of {span} years, "
+                        f"with {plays:,} plays in all.")
+            body = f"Just as constant: {others}."
+        else:
+            headline = f"{name} is your most constant artist: played in {years} of {span} years, {plays:,} plays in all."
+            body = ""
+        out.append(_fact("staple", name, None, years, None, z, headline, body))
 
     comebacks = con.execute("""SELECT a.name, x.longest_gap_years, x.comeback_year, x.plays FROM mart_artist_arc x
         JOIN dim_artist a USING (artist_id) WHERE x.comeback_year IS NOT NULL AND x.plays >= ?
@@ -203,7 +208,7 @@ def genre_surges(con: duckdb.DuckDBPyConnection) -> list[dict]:
         verb = "arrived" if prev < STYLE_SURGE_MIN_SHARE else "surged"
         out.append(_fact("genre_surge", style, year, round(share, 3), round(prev, 3), z,
                          f"{style.capitalize()} {verb} in {year}: from {100 * prev:.0f}% to "
-                         f"{100 * share:.0f}% of your listening in one year.", f"It is a {parent} style."))
+                         f"{100 * share:.0f}% of your listening in one year.", f"Part of {parent}."))
     return out
 
 
