@@ -31,7 +31,7 @@ INPUT_TABLES = [
 
 
 # Python steps that build marts after the SQL marts (pipeline step 08 onward), in order.
-POST_MART_STEPS = ["pipeline.story"]
+POST_MART_STEPS = ["pipeline.story", "pipeline.insights"]
 
 
 def _post_marts(con: duckdb.DuckDBPyConnection) -> None:
